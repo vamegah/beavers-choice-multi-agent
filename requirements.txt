@@ -24,7 +24,7 @@ langchain==0.1.0
 langchain-openai==0.0.6
 langchain-community==0.0.16
 chromadb==0.4.22
-protobuf==3.20.3  # Downgraded for chromadb compatibility
+protobuf==6.33.3  # Downgraded for chromadb compatibility
 
 # ===============================
 # Vector Database
