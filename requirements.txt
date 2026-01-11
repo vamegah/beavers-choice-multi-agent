@@ -119,6 +119,6 @@ kubernetes==28.1.0
 # ===============================
 # Background Jobs / Monitoring
 # ===============================
-celery==5.3.4
+celery==5.6.2
 flower==2.0.1
 sentry-sdk==1.38.0
