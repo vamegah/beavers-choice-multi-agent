@@ -3,7 +3,7 @@
 # ============================================================================
 # Stage 1: Base - Common dependencies
 # ============================================================================
-FROM python:3.11-slim as base
+FROM python:3.14-slim as base
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
@@ -82,7 +82,7 @@ RUN poetry config virtualenvs.create false && \
 # ============================================================================
 # Stage 4: Production - Minimal production image
 # ============================================================================
-FROM python:3.11-slim as production
+FROM python:3.14-slim as production
 
 # Install runtime dependencies only
 RUN apt-get update && apt-get install -y \
