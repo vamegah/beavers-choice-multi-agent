@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "beavers-choice-agent-system.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "beavers-choice-agent-system.labels" . | nindent 4 }}
+    app.kubernetes.io/component: agent-system
+  annotations:
+    {{- with .Values.service.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "{{ .Values.agent.config.observability.metrics.port }}"
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+    {{- if .Values.service.grpc.enabled }}
+    - name: grpc
+      port: {{ .Values.service.grpc.port }}
+      targetPort: grpc
+      protocol: TCP
+    {{- end }}
+    - name: metrics
+      port: {{ .Values.agent.config.observability.metrics.port }}
+      targetPort: metrics
+      protocol: TCP
+  selector:
+    {{- include "beavers-choice-agent-system.selectorLabels" . | nindent 4 }}
+---
+# Headless Service for Stateful Agents
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "beavers-choice-agent-system.fullname" . }}-headless
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "beavers-choice-agent-system.labels" . | nindent 4 }}
+    app.kubernetes.io/component: agent-system
+spec:
+  clusterIP: None
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "beavers-choice-agent-system.selectorLabels" . | nindent 4 }}

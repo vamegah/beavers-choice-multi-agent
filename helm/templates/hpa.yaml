@@ -1,0 +1,38 @@
+{{- if .Values.agent.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "beavers-choice-agent-system.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "beavers-choice-agent-system.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "beavers-choice-agent-system.fullname" . }}
+  minReplicas: {{ .Values.agent.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.agent.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.agent.autoscaling.targetCPUUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.agent.autoscaling.targetMemoryUtilizationPercentage }}
+    - type: Pods
+      pods:
+        metric:
+          name: agent_requests_per_second
+        target:
+          type: AverageValue
+          averageValue: 100
+  behavior:
+    {{- toYaml .Values.agent.autoscaling.behavior | nindent 4 }}
+{{- end }}

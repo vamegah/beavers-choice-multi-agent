@@ -1,0 +1,40 @@
+apiVersion: v2
+name: beavers-choice-agent-system
+description: Multi-Agent System for Beaver's Choice Paper Company Sales Team
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+
+dependencies:
+  - name: postgresql
+    version: "12.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+  - name: redis
+    version: "17.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled
+  - name: qdrant
+    version: "0.2.0"
+    repository: https://qdrant.github.io/qdrant-helm
+    condition: qdrant.enabled
+  - name: nginx-ingress
+    version: "4.x.x"
+    repository: https://kubernetes.github.io/ingress-nginx
+    condition: ingress.nginx.enabled
+
+maintainers:
+  - name: AI Systems Team
+    email: ai-team@beaverschoice.com
+
+keywords:
+  - multi-agent
+  - ai
+  - sales
+  - paper-company
+  - orchestration
+  - rag
+
+annotations:
+  category: "AI & Machine Learning"
+  application: "Sales Automation"

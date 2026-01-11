@@ -1,0 +1,399 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff:
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Flask stuff:
+instance/
+.webassets-cache
+
+# Scrapy stuff:
+.scrapy
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+.pybuilder/
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+.python-version
+
+# pipenv
+Pipfile.lock
+
+# poetry
+poetry.lock
+
+# pdm
+.pdm.toml
+
+# PEP 582; used by e.g. github.com/David-OConnor/pyflow
+__pypackages__/
+
+# Celery stuff
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# Operating System Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Project Specific
+data/
+!data/.gitkeep
+logs/
+*.log
+docker/.env
+docker/secrets/
+helm/secrets/
+*.pem
+*.key
+*.crt
+
+# Docker
+docker-compose.override.yml
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Vector stores
+chroma/
+qdrant/
+faiss/
+
+# Temporary files
+tmp/
+temp/
+
+# Backups
+*.bak
+*.backup
+
+# Secrets
+secrets.yaml
+config.local.yaml
+
+# ML/AI models
+*.pkl
+*.joblib
+*.h5
+*.keras
+
+# Jupyter
+*.ipynb
+
+# Redis dump
+dump.rdb
+
+# PostgreSQL
+*.pid
+*.socket
+
+# Elasticsearch
+elasticsearch/
+
+# RabbitMQ
+rabbitmq/
+
+# Generated files
+generated/
+*.generated.*
+
+# Coverage reports
+.coverage
+coverage.xml
+htmlcov/
+
+# Performance profiling
+.prof
+*.prof
+
+# Sphinx
+docs/_build/
+
+# MkDocs
+site/
+
+# PyInstaller
+*.spec
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# Database migrations (except alembic)
+!alembic/
+alembic.ini
+
+# Docker ignore patterns for build context
+.dockerignore
+
+# Kubernetes
+kubeconfig
+*.kubeconfig
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+
+# Vagrant
+.vagrant/
+
+# Ansible
+*.retry
+
+# Virtual Machine disk images
+*.vmdk
+*.vdi
+*.vbox
+*.vbox-prev
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.trash-*
+.nfs*
+
+# Project-specific patterns
+# Keep data directory structure but ignore content
+data/*
+!data/.gitkeep
+!data/knowledge_base/
+data/knowledge_base/*
+!data/knowledge_base/README.md
+
+# Keep logs directory structure
+logs/*
+!logs/.gitkeep
+
+# Keep embeddings directory structure
+data/embeddings/*
+!data/embeddings/.gitkeep
+
+# Backup directories
+data/backups/*
+!data/backups/.gitkeep
+
+# Temporary directories
+tmp/*
+!tmp/.gitkeep
+temp/*
+!temp/.gitkeep
+
+# Local overrides
+local_settings.py
+local_config.yaml
+config.local.yaml
+
+# SSL certificates
+ssl/
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.csr
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# VS Code
+.vscode/settings.json
+.vscode/launch.json
+.vscode/tasks.json
+.vscode/extensions.json
+
+# PyCharm
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/dictionaries
+.idea/vcs.xml
+.idea/jsLibraryMappings.xml
+.idea/dataSources.ids
+.idea/sqlDataSources.xml
+.idea/dynamic.xml
+.idea/uiDesigner.xml
+.idea/misc.xml
+.idea/modules.xml
+.idea/inspectionProfiles/
+.idea/codeStyles/
+
+# Virtual environments
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Development cache
+.cache/
+.pytest_cache/
+.mypy_cache/
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+
+# Documentation
+docs/_build/
+site/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+# Test artifacts
+test-results/
+junit*.xml

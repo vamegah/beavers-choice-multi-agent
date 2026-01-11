@@ -1,0 +1,187 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "beavers-choice-agent-system.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "beavers-choice-agent-system.labels" . | nindent 4 }}
+    app.kubernetes.io/component: agent-system
+    version: {{ .Values.agent.image.tag | quote }}
+  annotations:
+    checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "{{ .Values.agent.config.observability.metrics.port }}"
+    prometheus.io/path: "/metrics"
+spec:
+  replicas: {{ .Values.agent.replicaCount }}
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  selector:
+    matchLabels:
+      {{- include "beavers-choice-agent-system.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "beavers-choice-agent-system.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: agent-system
+        version: {{ .Values.agent.image.tag | quote }}
+      annotations:
+        kubectl.kubernetes.io/restartedAt: {{ now | quote }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "beavers-choice-agent-system.serviceAccountName" . }}
+      securityContext:
+        fsGroup: 1000
+        runAsUser: 1000
+        runAsNonRoot: true
+      initContainers:
+        - name: init-config
+          image: busybox:1.28
+          command: ['sh', '-c', 'echo "Initializing agent system..." && sleep 2']
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+        - name: wait-for-dependencies
+          image: busybox:1.28
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for dependencies..."
+              until nc -z {{ .Values.postgresql.host }} {{ .Values.postgresql.port }}; do
+                echo "Waiting for PostgreSQL..."
+                sleep 2
+              done
+              until nc -z {{ .Values.redis.host }} {{ .Values.redis.port }}; do
+                echo "Waiting for Redis..."
+                sleep 2
+              done
+              until nc -z {{ .Values.qdrant.host }} {{ .Values.qdrant.port }}; do
+                echo "Waiting for Qdrant..."
+                sleep 2
+              done
+              echo "All dependencies are ready!"
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+      containers:
+        - name: agent-system
+          image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag }}"
+          imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+            - name: metrics
+              containerPort: {{ .Values.agent.config.observability.metrics.port }}
+              protocol: TCP
+          env:
+            {{- range .Values.agent.env }}
+            - name: {{ .name }}
+              {{- if .value }}
+              value: {{ .value | quote }}
+              {{- else if .valueFrom }}
+              valueFrom: {{ .valueFrom | toYaml | nindent 14 }}
+              {{- end }}
+            {{- end }}
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          envFrom:
+            - configMapRef:
+                name: {{ include "beavers-choice-agent-system.fullname" . }}-config
+          volumeMounts:
+            - name: config-volume
+              mountPath: /app/config
+              readOnly: true
+            - name: data-volume
+              mountPath: /app/data
+            - name: tmp-volume
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.agent.resources | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.agent.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.agent.readinessProbe | nindent 12 }}
+          startupProbe:
+            {{- toYaml .Values.agent.startupProbe | nindent 12 }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "echo 'Gracefully shutting down...' && sleep 30"]
+        - name: agent-sidecar
+          image: "{{ .Values.agent.image.repository }}-sidecar:{{ .Values.agent.image.tag }}"
+          imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
+          command: ["/app/sidecar/agent-monitor"]
+          args:
+            - "--config=/app/config/sidecar.yaml"
+            - "--log-level={{ .Values.agent.config.observability.logging.level }}"
+          ports:
+            - name: sidecar-metrics
+              containerPort: 9091
+              protocol: TCP
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 50m
+            limits:
+              memory: 128Mi
+              cpu: 100m
+          volumeMounts:
+            - name: config-volume
+              mountPath: /app/config
+              readOnly: true
+      volumes:
+        - name: config-volume
+          configMap:
+            name: {{ include "beavers-choice-agent-system.fullname" . }}-config
+            items:
+              - key: application.yaml
+                path: application.yaml
+              - key: sidecar.yaml
+                path: sidecar.yaml
+        - name: data-volume
+          emptyDir: {}
+        - name: tmp-volume
+          emptyDir: {}
+      {{- with .Values.agent.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agent.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agent.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

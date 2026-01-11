@@ -1,0 +1,43 @@
+global:
+  environment: production
+  region: us-east-1
+
+agent:
+  replicaCount: 5
+  image:
+    repository: registry.beaverschoice.com/agent-system
+    tag: 1.0.0-prod
+  
+  resources:
+    requests:
+      cpu: "1"
+      memory: "2Gi"
+    limits:
+      cpu: "4"
+      memory: "8Gi"
+  
+  autoscaling:
+    minReplicas: 5
+    maxReplicas: 20
+
+postgresql:
+  persistence:
+    size: 200Gi
+    storageClass: gp3
+
+redis:
+  persistence:
+    size: 100Gi
+    storageClass: gp3
+
+qdrant:
+  persistence:
+    size: 500Gi
+    storageClass: gp3
+
+ingress:
+  hosts:
+    - host: agents.beaverschoice.com
+      paths:
+        - path: /
+          pathType: Prefix

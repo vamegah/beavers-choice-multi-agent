@@ -1,0 +1,167 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "beavers-choice-agent-system.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "beavers-choice-agent-system.labels" . | nindent 4 }}
+data:
+  application.yaml: |
+    # Application Configuration
+    app:
+      name: "{{ .Values.global.appName }}"
+      environment: "{{ .Values.global.environment }}"
+      version: "{{ .Values.agent.image.tag }}"
+    
+    # Server Configuration
+    server:
+      port: 8000
+      host: 0.0.0.0
+      workers: {{ .Values.agent.config.performance.maxWorkers }}
+      timeout: 300
+    
+    # Database Configuration
+    database:
+      postgres:
+        host: "{{ .Values.postgresql.host }}"
+        port: {{ .Values.postgresql.port }}
+        database: "{{ .Values.postgresql.database }}"
+        pool:
+          min: 5
+          max: 20
+          idleTimeout: 30000
+          maxLifetime: 1800000
+    
+    # Redis Configuration
+    redis:
+      host: "{{ .Values.redis.host }}"
+      port: {{ .Values.redis.port }}
+      database: 0
+      pool:
+        maxConnections: 20
+        timeout: 5000
+    
+    # Qdrant Configuration
+    qdrant:
+      host: "{{ .Values.qdrant.host }}"
+      port: {{ .Values.qdrant.port }}
+      collection: "beavers-choice-knowledge"
+    
+    # Agent Configuration
+    agents:
+      routing:
+        enabled: {{ .Values.agent.config.agents.routing.enabled }}
+        concurrency: {{ .Values.agent.config.agents.routing.concurrency }}
+        timeout: {{ .Values.agent.config.agents.routing.timeoutSeconds }}
+        strategies:
+          - name: "priority"
+            weight: 0.6
+          - name: "content"
+            weight: 0.4
+      
+      orchestration:
+        enabled: {{ .Values.agent.config.agents.orchestration.enabled }}
+        workflowTimeout: {{ .Values.agent.config.agents.orchestration.workflowTimeout }}
+        patterns:
+          sequential:
+            maxRetries: 3
+          parallel:
+            maxConcurrent: 5
+          conditional:
+            timeout: 30
+      
+      rag:
+        enabled: {{ .Values.agent.config.agents.rag.enabled }}
+        retrievalLimit: {{ .Values.agent.config.agents.rag.retrievalLimit }}
+        similarityThreshold: {{ .Values.agent.config.agents.rag.similarityThreshold }}
+        cache:
+          enabled: true
+          ttl: 3600
+          maxSize: 10000
+    
+    # State Management
+    state:
+      store: "redis"
+      ttl: 86400
+      backup:
+        enabled: {{ .Values.backup.state.enabled }}
+        interval: 1800
+    
+    # Observability
+    observability:
+      metrics:
+        enabled: {{ .Values.agent.config.observability.metrics.enabled }}
+        port: {{ .Values.agent.config.observability.metrics.port }}
+        path: "/metrics"
+      
+      tracing:
+        enabled: {{ .Values.agent.config.observability.tracing.enabled }}
+        exporter: "{{ .Values.agent.config.observability.tracing.exporter }}"
+        sampleRate: 0.1
+      
+      logging:
+        level: "{{ .Values.agent.config.observability.logging.level }}"
+        format: "{{ .Values.agent.config.observability.logging.format }}"
+        output:
+          - console
+          - file
+        file:
+          path: "/app/data/logs/agent.log"
+          maxSize: 100
+          maxBackups: 10
+          maxAge: 30
+    
+    # Performance
+    performance:
+      maxWorkers: {{ .Values.agent.config.performance.maxWorkers }}
+      queueSize: {{ .Values.agent.config.performance.queueSize }}
+      cacheSize: {{ .Values.agent.config.performance.cacheSize }}
+    
+    # Feature Flags
+    features:
+      multiAgentRag: {{ .Values.agent.config.rag.enabled }}
+      advancedRouting: {{ .Values.agent.config.agents.routing.enabled }}
+      realtimeUpdates: true
+      agentCollaboration: true
+  
+  sidecar.yaml: |
+    # Sidecar Configuration
+    sidecar:
+      name: "agent-monitor"
+      port: 9091
+      interval: 30s
+      
+      metrics:
+        agentHealth:
+          enabled: true
+          interval: 30s
+        
+        performance:
+          enabled: true
+          interval: 60s
+        
+        business:
+          enabled: true
+          interval: 300s
+      
+      alerts:
+        enabled: true
+        rules:
+          - name: "agent_unhealthy"
+            condition: "agent_health_status == 0"
+            duration: "5m"
+            severity: "critical"
+          
+          - name: "high_error_rate"
+            condition: "error_rate > 0.05"
+            duration: "10m"
+            severity: "warning"
+          
+          - name: "high_latency"
+            condition: "p95_latency > 5000"
+            duration: "5m"
+            severity: "warning"
+      
+      logging:
+        level: "INFO"
+        format: "json"

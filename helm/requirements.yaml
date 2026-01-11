@@ -1,0 +1,63 @@
+dependencies:
+  - name: postgresql
+    version: 12.5.8
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+    tags:
+      - database
+    
+  - name: redis
+    version: 17.11.3
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled
+    tags:
+      - cache
+    
+  - name: qdrant
+    version: 0.2.0
+    repository: https://qdrant.github.io/qdrant-helm
+    condition: qdrant.enabled
+    tags:
+      - vector-database
+    
+  - name: nginx-ingress
+    version: 4.7.1
+    repository: https://kubernetes.github.io/ingress-nginx
+    condition: ingress.nginx.enabled
+    tags:
+      - ingress
+    
+  - name: cert-manager
+    version: v1.12.0
+    repository: https://charts.jetstack.io
+    condition: certManager.enabled
+    tags:
+      - tls
+    
+  - name: prometheus-stack
+    version: 46.8.0
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: monitoring.enabled
+    tags:
+      - monitoring
+    
+  - name: grafana
+    version: 6.57.3
+    repository: https://grafana.github.io/helm-charts
+    condition: monitoring.enabled
+    tags:
+      - monitoring
+    
+  - name: loki-stack
+    version: 2.9.10
+    repository: https://grafana.github.io/helm-charts
+    condition: monitoring.enabled
+    tags:
+      - logging
+    
+  - name: jaeger
+    version: 0.71.5
+    repository: https://jaegertracing.github.io/helm-charts
+    condition: tracing.enabled
+    tags:
+      - tracing

@@ -1,0 +1,337 @@
+version: '3.8'
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-common-environment: &common-environment
+  TZ: "UTC"
+  PYTHONUNBUFFERED: "1"
+  PYTHONPATH: "/app"
+
+services:
+  # Main Application
+  api:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+      target: ${BUILD_TARGET:-production}
+    image: beavers-choice/api:${TAG:-latest}
+    container_name: beavers-choice-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      <<: *common-environment
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-paper_sales}
+      REDIS_URL: redis://redis:6379/0
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: 6333
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data:rw
+      - ./logs:/app/logs:rw
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - beavers-network
+    command: >
+      sh -c "python scripts/development/setup_environment.sh &&
+             uvicorn src.api.core.app:app --host 0.0.0.0 --port 8000 --workers ${WORKERS:-4}"
+  
+  # Agent Workers (Scalable)
+  agent-worker:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+      target: ${BUILD_TARGET:-production}
+    image: beavers-choice/agent-worker:${TAG:-latest}
+    container_name: beavers-choice-agent-worker
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *common-environment
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
+      REDIS_URL: redis://redis:6379/0
+      API_URL: http://api:8000
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data:rw
+      - ./logs:/app/logs:rw
+    logging: *default-logging
+    networks:
+      - beavers-network
+    deploy:
+      replicas: ${AGENT_WORKERS:-2}
+    command: >
+      python -m src.workers.agent_worker
+  
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: beavers-choice-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DB:-paper_sales}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/services/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./docker/services/postgres/backup:/backup
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - beavers-network
+    command: >
+      postgres -c max_connections=200
+               -c shared_buffers=256MB
+               -c effective_cache_size=1GB
+               -c maintenance_work_mem=64MB
+               -c checkpoint_completion_target=0.9
+               -c wal_buffers=16MB
+               -c default_statistics_target=100
+  
+  # Redis for State Management
+  redis:
+    image: redis:7-alpine
+    container_name: beavers-choice-redis
+    restart: unless-stopped
+    command: >
+      redis-server 
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save 900 1
+      --save 300 10
+      --save 60 10000
+    volumes:
+      - redis_data:/data
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - beavers-network
+  
+  # Qdrant Vector Database
+  qdrant:
+    image: qdrant/qdrant:v1.7.4
+    container_name: beavers-choice-qdrant
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:-}
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    volumes:
+      - qdrant_data:/qdrant/storage
+      - ./docker/services/qdrant/config.yaml:/qdrant/config/production.yaml
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+      - "6334:6334"
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/readyz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - beavers-network
+  
+  # Monitoring Stack
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: beavers-choice-prometheus
+    restart: unless-stopped
+    depends_on:
+      - api
+    volumes:
+      - ./docker/services/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    logging: *default-logging
+    networks:
+      - beavers-network
+  
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: beavers-choice-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_INSTALL_PLUGINS: "grafana-piechart-panel"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/services/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./docker/services/grafana/datasources:/etc/grafana/provisioning/datasources
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    logging: *default-logging
+    networks:
+      - beavers-network
+  
+  # Message Queue (Celery)
+  redis-queue:
+    image: redis:7-alpine
+    container_name: beavers-choice-redis-queue
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_queue_data:/data
+    ports:
+      - "6380:6379"
+    logging: *default-logging
+    networks:
+      - beavers-network
+  
+  celery-worker:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+      target: ${BUILD_TARGET:-production}
+    image: beavers-choice/celery-worker:${TAG:-latest}
+    container_name: beavers-choice-celery-worker
+    restart: unless-stopped
+    depends_on:
+      - redis-queue
+      - api
+    environment:
+      <<: *common-environment
+      CELERY_BROKER_URL: redis://redis-queue:6379/0
+      CELERY_RESULT_BACKEND: redis://redis-queue:6379/0
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data:rw
+      - ./logs:/app/logs:rw
+    logging: *default-logging
+    networks:
+      - beavers-network
+    command: >
+      celery -A src.workers.celery_app worker
+             --loglevel=info
+             --concurrency=${CELERY_CONCURRENCY:-4}
+             --hostname=worker@%h
+  
+  celery-beat:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+      target: ${BUILD_TARGET:-production}
+    image: beavers-choice/celery-beat:${TAG:-latest}
+    container_name: beavers-choice-celery-beat
+    restart: unless-stopped
+    depends_on:
+      - redis-queue
+      - api
+    environment:
+      <<: *common-environment
+      CELERY_BROKER_URL: redis://redis-queue:6379/0
+      CELERY_RESULT_BACKEND: redis://redis-queue:6379/0
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data:rw
+      - ./logs:/app/logs:rw
+    logging: *default-logging
+    networks:
+      - beavers-network
+    command: >
+      celery -A src.workers.celery_app beat
+             --loglevel=info
+  
+  flower:
+    image: mher/flower:1.2.0
+    container_name: beavers-choice-flower
+    restart: unless-stopped
+    depends_on:
+      - redis-queue
+      - celery-worker
+    environment:
+      CELERY_BROKER_URL: redis://redis-queue:6379/0
+      FLOWER_PORT: 5555
+    ports:
+      - "${FLOWER_PORT:-5555}:5555"
+    logging: *default-logging
+    networks:
+      - beavers-network
+  
+  # Nginx Reverse Proxy (Production)
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: beavers-choice-nginx
+    restart: unless-stopped
+    depends_on:
+      - api
+    volumes:
+      - ./docker/services/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./docker/services/nginx/ssl:/etc/nginx/ssl
+      - ./logs/nginx:/var/log/nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    logging: *default-logging
+    networks:
+      - beavers-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  qdrant_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  redis_queue_data:
+    driver: local
+
+networks:
+  beavers-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
